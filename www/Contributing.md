@@ -27,6 +27,10 @@ For debian-style installs,
 
     % apt-get install git ant openjdk-6-jdk make autotools gcc
 
+For openSUSE-style installs,
+
+    % zypper install git ant java-21-openjdk-devel make autoconf automake libtool gcc
+
 For most unix-like systems:
 
     % git clone git@github.com:java-native-access/jna
