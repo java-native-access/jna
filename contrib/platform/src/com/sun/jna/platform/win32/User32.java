@@ -51,7 +51,7 @@ public interface User32 extends StdCallLibrary, WinUser, WinNT {
     /**
      * Handle for message-only window.
      */
-    HWND HWND_MESSAGE = new HWND(Pointer.createConstant(-3));
+    HWND HWND_MESSAGE = new HWND(Pointer.createConstant(-3L));
 
     /** The cs globalclass. */
     int CS_GLOBALCLASS = 0x4000;

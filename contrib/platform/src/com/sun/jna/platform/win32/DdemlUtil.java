@@ -1633,7 +1633,7 @@ public abstract class DdemlUtil {
                         LOG.log(Level.FINE, String.format("Not implemented Operation - Transaction type: 0x%X (%s)", wType, transactionTypeName));
                 }
             } catch (BlockException ex) {
-                return new WinDef.PVOID(Pointer.createConstant(-1));
+                return new WinDef.PVOID(Pointer.createConstant(-1L));
             } catch (Throwable ex) {
                 LOG.log(Level.WARNING, "Exception in DDECallback", ex);
             }
