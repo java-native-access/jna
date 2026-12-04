@@ -11,6 +11,7 @@ Features
 
 Bug Fixes
 ---------
+* [#1757](https://github.com/java-native-access/jna/issues/1757): Fix `c.s.j.p.win32.WinUser.HWND_MESSAGE`, `User32.HWND_MESSAGE`, `WinGDI.HGDI_ERROR` and the `-1` result in `DdemlUtil` being truncated to 32 bits on 64-bit JVMs instead of sign extended, by using the `long` overload of `Pointer.createConstant` - [@Beehtrix](https://github.com/Beehtrix).
 * [#1745](https://github.com/java-native-access/jna/issues/1745): Add correctly typed `User32.SetCursorPos(int, int)` mapping and deprecate the previous `long` overload, retained for binary compatibility - [@OKAN-SOFTWARE](https://github.com/OKAN-SOFTWARE).
 * [#1740](https://github.com/java-native-access/jna/issues/1740): Fix `c.s.j.p.unix.solaris.LibKstat.KstatCtl` mapping `kc_chain` as an inline `Kstat` instead of a pointer, which made every call taking a `KstatCtl` write past the end of the structure `kstat_open()` allocated, and map the `Kstat` function pointers `ks_update` and `ks_snapshot` as `Pointer` instead of `int` - [@dbwiddis](https://github.com/dbwiddis).
 

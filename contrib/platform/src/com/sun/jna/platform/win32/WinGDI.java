@@ -63,7 +63,7 @@ public interface WinGDI {
         }
     }
 
-    HANDLE HGDI_ERROR = new HANDLE(Pointer.createConstant(0xFFFFFFFF));
+    HANDLE HGDI_ERROR = new HANDLE(Pointer.createConstant(-1L));
 
     int RGN_AND = 1;
     int RGN_OR = 2;

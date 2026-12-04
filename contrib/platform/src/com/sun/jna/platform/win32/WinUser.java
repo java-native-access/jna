@@ -42,7 +42,7 @@ import com.sun.jna.win32.W32APITypeMapper;
  */
 public interface WinUser extends WinDef {
     HWND HWND_BROADCAST = new HWND(Pointer.createConstant(0xFFFF));
-    HWND HWND_MESSAGE = new HWND(Pointer.createConstant(-3));
+    HWND HWND_MESSAGE = new HWND(Pointer.createConstant(-3L));
 
     /* RegisterDeviceNotification stuff */
     public static class HDEVNOTIFY extends PVOID {
