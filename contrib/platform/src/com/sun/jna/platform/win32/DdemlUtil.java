@@ -23,6 +23,7 @@
 package com.sun.jna.platform.win32;
 
 import com.sun.jna.Memory;
+import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.BaseTSD.DWORD_PTR;
 import com.sun.jna.platform.win32.BaseTSD.ULONG_PTR;
@@ -1633,7 +1634,7 @@ public abstract class DdemlUtil {
                         LOG.log(Level.FINE, String.format("Not implemented Operation - Transaction type: 0x%X (%s)", wType, transactionTypeName));
                 }
             } catch (BlockException ex) {
-                return new WinDef.PVOID(Pointer.createConstant(-1L));
+                return new WinDef.PVOID(Pointer.createConstant(Native.POINTER_SIZE == 8 ? -1L : 0xFFFFFFFFL));
             } catch (Throwable ex) {
                 LOG.log(Level.WARNING, "Exception in DDECallback", ex);
             }

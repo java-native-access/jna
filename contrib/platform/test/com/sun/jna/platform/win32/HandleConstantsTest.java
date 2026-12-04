@@ -34,7 +34,7 @@ import junit.framework.TestCase;
 public class HandleConstantsTest extends TestCase {
 
     public void testHwndMessageIsSignExtended() {
-        assertEquals(-3L, Pointer.nativeValue(WinUser.HWND_MESSAGE.getPointer()));
+        assertEquals(Native.POINTER_SIZE == 8 ? -3L : 0xFFFFFFFDL, Pointer.nativeValue(WinUser.HWND_MESSAGE.getPointer()));
     }
 
     public void testHgdiErrorIsSignExtended() {

@@ -23,6 +23,7 @@
  */
 package com.sun.jna.platform.win32;
 
+import com.sun.jna.Native;
 import com.sun.jna.NativeLong;
 import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
@@ -63,7 +64,7 @@ public interface WinGDI {
         }
     }
 
-    HANDLE HGDI_ERROR = new HANDLE(Pointer.createConstant(-1L));
+    HANDLE HGDI_ERROR = new HANDLE(Pointer.createConstant(Native.POINTER_SIZE == 8 ? -1L : 0xFFFFFFFFL));
 
     int RGN_AND = 1;
     int RGN_OR = 2;
