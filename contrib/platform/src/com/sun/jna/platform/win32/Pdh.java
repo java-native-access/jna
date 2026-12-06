@@ -205,6 +205,60 @@ public interface Pdh extends StdCallLibrary {
      */
     int PdhGetRawCounterValue(HANDLE hCounter, DWORDByReference lpdwType, PDH_RAW_COUNTER pValue);
 
+    /**
+     * One instance's raw value in the array {@link #PdhGetRawCounterArray}
+     * fills.
+     * @see <A HREF="https://learn.microsoft.com/en-us/windows/win32/api/pdh/ns-pdh-pdh_raw_counter_item_w">PDH_RAW_COUNTER_ITEM</A>
+     */
+    @FieldOrder({"szName", "RawValue"})
+    public class PDH_RAW_COUNTER_ITEM extends Structure {
+        /** The instance name. */
+        public String szName;
+        /** The raw counter value of the instance. */
+        public PDH_RAW_COUNTER RawValue;
+
+        public PDH_RAW_COUNTER_ITEM() {
+            super();
+        }
+
+        /**
+         * Reads an item from native memory.
+         *
+         * @param p the address of the item
+         */
+        public PDH_RAW_COUNTER_ITEM(Pointer p) {
+            super(p);
+            read();
+        }
+    }
+
+    /**
+     * Returns an array of raw values from the specified counter. Use this
+     * function when you want to retrieve the raw counter values of a counter
+     * that contains a wildcard character for the instance name.
+     * <p>
+     * Call it first with a buffer size of zero and a {@code null} buffer to
+     * receive the required size in {@code lpdwBufferSize}, then again with a
+     * buffer of that size. The buffer holds the array of
+     * {@link PDH_RAW_COUNTER_ITEM} structures, followed by the instance names
+     * they point to.
+     *
+     * @param hCounter Handle to the counter whose current raw instance values
+     *                 you want to retrieve.
+     * @param lpdwBufferSize On input, the size of {@code ItemBuffer} in bytes;
+     *                 on output, the size required if the buffer is too small.
+     * @param lpdwItemCount Receives the number of raw counter values in
+     *                 {@code ItemBuffer}.
+     * @param ItemBuffer Caller-allocated buffer that receives the array of
+     *                 {@link PDH_RAW_COUNTER_ITEM} structures, or {@code null}
+     *                 when {@code lpdwBufferSize} is zero.
+     * @return ERROR_SUCCESS if successful, {@code PDH_MORE_DATA} if the
+     *         buffer is too small
+     * @see <A HREF="https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetrawcounterarrayw">PdhGetRawCounterArray</A>
+     */
+    int PdhGetRawCounterArray(HANDLE hCounter, DWORDByReference lpdwBufferSize, DWORDByReference lpdwItemCount,
+            Pointer ItemBuffer);
+
     // counter value types
     int PDH_FMT_RAW          = 0x00000010;
     int PDH_FMT_ANSI         = 0x00000020;
