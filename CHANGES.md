@@ -8,6 +8,7 @@ Next Release (5.20.0)
 Features
 --------
 * [#1659](https://github.com/java-native-access/jna/issues/1659): Support building jnidispatch with Android NDK 18+ - [@BugsBeGone](https://github.com/BugsBeGone).
+* [#1759](https://github.com/java-native-access/jna/pull/1759): Add `PdhGetRawCounterArray` and `PDH_RAW_COUNTER_ITEM` to `c.s.j.p.win32.Pdh` - [@dbwiddis](https://github.com/dbwiddis).
 
 Bug Fixes
 ---------

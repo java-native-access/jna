@@ -31,9 +31,11 @@ import java.util.Map;
 
 import org.junit.Test;
 
+import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.platform.win32.Pdh.PDH_COUNTER_PATH_ELEMENTS;
 import com.sun.jna.platform.win32.Pdh.PDH_RAW_COUNTER;
+import com.sun.jna.platform.win32.Pdh.PDH_RAW_COUNTER_ITEM;
 import com.sun.jna.platform.win32.PdhUtil.PdhEnumObjectItems;
 import com.sun.jna.platform.win32.PdhUtil.PdhException;
 import com.sun.jna.platform.win32.WinDef.DWORD;
@@ -80,6 +82,54 @@ public class PdhTest extends AbstractWin32TestSupport {
             } finally {
                 assertErrorSuccess("PdhRemoveCounter", pdh.PdhRemoveCounter(hCounter), true);
             }
+        } finally {
+            assertErrorSuccess("PdhCloseQuery", pdh.PdhCloseQuery(hQuery), true);
+        }
+    }
+
+    @Test
+    public void testGetRawCounterArray() {
+        PDH_COUNTER_PATH_ELEMENTS elems = new PDH_COUNTER_PATH_ELEMENTS();
+        elems.szObjectName = "Processor";
+        elems.szInstanceName = "*";
+        elems.szCounterName = "% Processor Time";
+        String counterName = makeCounterPath(pdh, elems);
+
+        HANDLEByReference ref = new HANDLEByReference();
+        assertErrorSuccess("PdhOpenQuery", pdh.PdhOpenQuery(null, null, ref), true);
+
+        HANDLE hQuery = ref.getValue();
+        try {
+            ref.setValue(null);
+            assertErrorSuccess("PdhAddEnglishCounter", pdh.PdhAddEnglishCounter(hQuery, counterName, null, ref), true);
+
+            HANDLE hCounter = ref.getValue();
+            assertErrorSuccess("PdhCollectQueryData", pdh.PdhCollectQueryData(hQuery), true);
+
+            DWORDByReference lpdwBufferSize = new DWORDByReference(new DWORD(0));
+            DWORDByReference lpdwItemCount = new DWORDByReference(new DWORD(0));
+            assertEquals("PdhGetRawCounterArray size query", PdhMsg.PDH_MORE_DATA,
+                    pdh.PdhGetRawCounterArray(hCounter, lpdwBufferSize, lpdwItemCount, null));
+            int bufferSize = lpdwBufferSize.getValue().intValue();
+            assertTrue("Required buffer size should be positive", bufferSize > 0);
+
+            Memory buffer = new Memory(bufferSize);
+            assertErrorSuccess("PdhGetRawCounterArray",
+                    pdh.PdhGetRawCounterArray(hCounter, lpdwBufferSize, lpdwItemCount, buffer), true);
+            int count = lpdwItemCount.getValue().intValue();
+            // Every logical processor, plus _Total
+            assertTrue("Expected at least two instances, got " + count, count >= 2);
+
+            PDH_RAW_COUNTER_ITEM[] items = (PDH_RAW_COUNTER_ITEM[]) new PDH_RAW_COUNTER_ITEM(buffer).toArray(count);
+            boolean foundTotal = false;
+            for (int i = 0; i < count; i++) {
+                String instance = items[i].szName;
+                assertFalse("Instance " + i + " has no name", instance.isEmpty());
+                assertEquals("Bad counter data status for " + instance, PdhMsg.PDH_CSTATUS_VALID_DATA,
+                        items[i].RawValue.CStatus);
+                foundTotal |= "_Total".equals(instance);
+            }
+            assertTrue("Expected a _Total instance", foundTotal);
         } finally {
             assertErrorSuccess("PdhCloseQuery", pdh.PdhCloseQuery(hQuery), true);
         }
