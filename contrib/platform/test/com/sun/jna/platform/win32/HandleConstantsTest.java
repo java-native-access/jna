@@ -28,18 +28,36 @@ import com.sun.jna.Pointer;
 import junit.framework.TestCase;
 
 /**
- * Platform independent checks of handle constants that are negative values
- * (sign extended on 64-bit). These do not call into native Windows code.
+ * Checks the native values of handle constants that are negative or
+ * zero-extended values. These are declaration checks and do not call into
+ * native Windows code.
  */
 public class HandleConstantsTest extends TestCase {
 
+    /**
+     * Asserts that value has the low 32 bits of the two's-complement handle
+     * and, on a 64-bit JVM, that the upper bits sign-extend it to expected64.
+     */
+    private static void assertHandleValue(long expected64, long low32, Pointer pointer) {
+        long value = Pointer.nativeValue(pointer);
+        assertEquals("low 32 bits", low32, value & 0xFFFFFFFFL);
+        if (Native.POINTER_SIZE == 8) {
+            assertEquals("64-bit sign-extended value", expected64, value);
+        } else {
+            assertEquals("32-bit value", low32, value);
+        }
+    }
+
     public void testHwndMessageIsSignExtended() {
-        assertEquals(Native.POINTER_SIZE == 8 ? -3L : 0xFFFFFFFDL, Pointer.nativeValue(WinUser.HWND_MESSAGE.getPointer()));
+        assertHandleValue(-3L, 0xFFFFFFFDL, WinUser.HWND_MESSAGE.getPointer());
     }
 
     public void testHgdiErrorIsSignExtended() {
-        long expected = Native.POINTER_SIZE == 8 ? -1L : 0xFFFFFFFFL;
-        assertEquals(expected, Pointer.nativeValue(WinGDI.HGDI_ERROR.getPointer()));
+        assertHandleValue(-1L, 0xFFFFFFFFL, WinGDI.HGDI_ERROR.getPointer());
+    }
+
+    public void testHgdiErrorMatchesInvalidHandle() {
+        assertEquals(WinBase.INVALID_HANDLE_VALUE, WinGDI.HGDI_ERROR);
     }
 
     public void testBroadcastIsNotSignExtended() {
