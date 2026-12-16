@@ -2243,6 +2243,12 @@ public abstract class Structure {
                         return typeInfoMap.get(Pointer.class).get(0);
                     }
                     FFIType type = new FFIType((Structure) obj);
+                    // Initialize the native descriptor eagerly: libffi
+                    // otherwise fills in size/alignment of this shared,
+                    // cached descriptor lazily on first use, in place and
+                    // without any synchronization, racing concurrent first
+                    // uses of the same (by-value) struct class (gh #1752).
+                    Native.initialize_ffi_type(type.getPointer().peer);
                     storeTypeInfo(cls, type);
                     return type;
                 }
