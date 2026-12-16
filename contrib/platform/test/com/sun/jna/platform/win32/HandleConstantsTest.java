@@ -25,12 +25,13 @@ package com.sun.jna.platform.win32;
 
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
+import com.sun.jna.platform.win32.WinDef.HWND;
 import junit.framework.TestCase;
 
 /**
  * Checks the native values of handle constants that are negative or
- * zero-extended values. These are declaration checks and do not call into
- * native Windows code.
+ * zero-extended values. On Windows it also creates a message-only window with
+ * HWND_MESSAGE to exercise the handle in CreateWindowEx.
  */
 public class HandleConstantsTest extends TestCase {
 
@@ -62,5 +63,24 @@ public class HandleConstantsTest extends TestCase {
 
     public void testBroadcastIsNotSignExtended() {
         assertEquals(0xFFFFL, Pointer.nativeValue(WinUser.HWND_BROADCAST.getPointer()));
+    }
+
+    public void testHwndMessageCreatesMessageOnlyWindow() {
+        assertMessageOnlyWindow(WinUser.HWND_MESSAGE);
+        assertMessageOnlyWindow(User32.HWND_MESSAGE);
+    }
+
+    private static void assertMessageOnlyWindow(HWND parent) {
+        String title = "JNA_HWND_MESSAGE_" + System.nanoTime();
+        HWND hwnd = User32.INSTANCE.CreateWindowEx(0, "STATIC", title, 0, 0, 0, 0, 0,
+                parent, null, null, null);
+        assertNotNull("CreateWindowEx failed with " + parent + ": " + Native.getLastError(), hwnd);
+        try {
+            assertEquals("window is not parented to HWND_MESSAGE",
+                    hwnd, User32.INSTANCE.FindWindowEx(parent, null, null, title));
+        } finally {
+            assertTrue("DestroyWindow failed: " + Native.getLastError(),
+                    User32.INSTANCE.DestroyWindow(hwnd));
+        }
     }
 }
