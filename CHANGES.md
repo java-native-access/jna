@@ -12,6 +12,7 @@ Features
 
 Bug Fixes
 ---------
+* [#1752](https://github.com/java-native-access/jna/issues/1752): Initialize the `ffi_type` descriptor of a `Structure` before it is published: libffi previously initialized the shared, cached descriptor lazily in place without any lock, so concurrent first uses of the same by-value struct class could race on the descriptor and mis-marshal the call - [@Inf1mum](https://github.com/Inf1mum).
 * [#1745](https://github.com/java-native-access/jna/issues/1745): Add correctly typed `User32.SetCursorPos(int, int)` mapping and deprecate the previous `long` overload, retained for binary compatibility - [@OKAN-SOFTWARE](https://github.com/OKAN-SOFTWARE).
 * [#1740](https://github.com/java-native-access/jna/issues/1740): Fix `c.s.j.p.unix.solaris.LibKstat.KstatCtl` mapping `kc_chain` as an inline `Kstat` instead of a pointer, which made every call taking a `KstatCtl` write past the end of the structure `kstat_open()` allocated, and map the `Kstat` function pointers `ks_update` and `ks_snapshot` as `Pointer` instead of `int` - [@dbwiddis](https://github.com/dbwiddis).
 
