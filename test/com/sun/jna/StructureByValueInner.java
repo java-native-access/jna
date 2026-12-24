@@ -88,15 +88,22 @@ public class StructureByValueInner implements Callable<long[]> {
                 ByValue128 targetStructure  = new ByValue128();
                 cdl.await();
                 lib.testStructureByValueArgument128(targetStructure);
-                if (Native.SIZE_T_SIZE == 8) {
-                    size = targetStructure.getTypeInfo().getLong(0);
-                } else if (Native.SIZE_T_SIZE == 4) {
-                    size = targetStructure.getTypeInfo().getInt(0);
-                } else {
-                    throw new IllegalStateException("Unexpected SIZE_T size: " + Native.SIZE_T_SIZE);
-                }
+                size = ffiSize(targetStructure);
             } catch (Exception ex) {
                 ex.printStackTrace();
+            }
+        }
+
+        // Test hook only: JNA's native ffi_type for a Structure class (size_t size @0, short alignment @8).
+        private static long ffiSize(Structure s) throws Exception {
+            Method m = Structure.class.getDeclaredMethod("getTypeInfo");
+            m.setAccessible(true);
+            if (Native.SIZE_T_SIZE == 8) {
+                return ((Pointer) m.invoke(s)).getLong(0);
+            } else if (Native.SIZE_T_SIZE == 4) {
+                return ((Pointer) m.invoke(s)).getInt(0);
+            } else {
+                throw new IllegalStateException("Unexpected SIZE_T size: " + Native.SIZE_T_SIZE);
             }
         }
     }

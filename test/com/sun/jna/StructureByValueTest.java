@@ -209,6 +209,8 @@ public class StructureByValueTest extends TestCase {
             }
         }
         assertEquals("More than one size was determined for the structure ByValue128", 1, histogram.size());
+        long structSize = histogram.keySet().iterator().next();
+        assertTrue("Structure has invalid size: " + structSize, histogram.keySet().iterator().next() > 0);
     }
 
     private static URLClassLoader createTestClassLoader() throws MalformedURLException {
