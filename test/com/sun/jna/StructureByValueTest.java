@@ -23,9 +23,18 @@
  */
 package com.sun.jna;
 
+import java.io.File;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.Callable;
 
 import junit.framework.TestCase;
+
+import static com.sun.jna.Paths.BUILDDIR;
 
 /** General structure by value functionality tests. */
 public class StructureByValueTest extends TestCase {
@@ -174,5 +183,54 @@ public class StructureByValueTest extends TestCase {
         assertEquals(1.0d, result.t1[2], 0.1d);
         assertEquals(2.0d, result.t2[3], 0.1d);
         assertEquals(3.0d, result.t3[4], 0.1d);
+    }
+
+    /**
+     * Check that the size calculation of the of structure by value calls
+     * is constant. The determination of the type info is done lazily by the
+     * libffi infrastructure on the first call. If this happens concurrently in
+     * multiple threads the structure is corrupted which results in differing
+     * sizes.
+     */
+    public void testSizeOfStructureByValueIsConstant() throws Exception {
+        Map<Long,Integer> histogram = new TreeMap<>();
+
+        // Run each loop with a fresh URLClassLoader. This is required as the
+        // critical path is only reached on the first invocation.
+        for (int i = 0; i < 1000; i++) {
+
+            try (URLClassLoader classLoader = createTestClassLoader()) {
+                @SuppressWarnings("unchecked")
+                Class<Callable<long[]>> testClass = (Class<Callable<long[]>>) classLoader.loadClass("com.sun.jna.StructureByValueInner");
+                Callable<long[]> test = testClass.getConstructor().newInstance();
+                for (long l : test.call()) {
+                    histogram.compute(l, (k, v) -> v == null ? 1 : (v + 1));
+                }
+            }
+        }
+        assertEquals("More than one size was determined for the structure ByValue128", 1, histogram.size());
+    }
+
+    private static URLClassLoader createTestClassLoader() throws MalformedURLException {
+        return new URLClassLoader(new URL[]{new File(BUILDDIR + "/test-classes").toURI().toURL()}) {
+            @Override
+            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                Class<?> loadedClass = findLoadedClass(name);
+                if (loadedClass != null) {
+                    return loadedClass;
+                }
+                if (name.startsWith("com.sun.jna.StructureByValueInner")) {
+                    Class<?> localClass = findClass(name);
+                    if (localClass != null) {
+                        if (resolve) {
+                            resolveClass(localClass);
+                        }
+                        return localClass;
+                    }
+                }
+                return super.loadClass(name, resolve);
+            }
+
+        };
     }
 }

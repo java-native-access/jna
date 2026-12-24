@@ -1410,6 +1410,28 @@ public class StructureTest extends TestCase {
         assertEquals("FFIType info size mismatch", s.size(), ffi_type.size.intValue());
     }
 
+    public void testByValueTypeInfoPreinitialized() {
+        class TestStructure extends Structure implements Structure.ByValue {
+            public long first;
+            public long second;
+            @Override
+            protected List<String> getFieldOrder() {
+                return Arrays.asList("first", "second");
+            }
+        }
+        Structure v = new TestStructure();
+        Pointer p = v.getTypeInfo();
+        assertNotNull("Type info should not be null", p);
+        // The descriptor is cached per class and shared across threads; libffi
+        // skips its lazy in-place initialization only when size is non-zero,
+        // so a published descriptor must already be initialized (issue #1752)
+        assertTrue("FFIType size not initialized before publication",
+                   p.getLong(0) != 0);
+        assertEquals("FFIType size mismatch", v.size(), p.getLong(0));
+        assertTrue("FFIType alignment not initialized before publication",
+                   p.getShort(Native.SIZE_T_SIZE) != 0);
+    }
+
     public void testTypeInfoForNull() {
         assertEquals("Wrong type information for 'null'",
                      Structure.getTypeInfo(new Pointer(0)),
