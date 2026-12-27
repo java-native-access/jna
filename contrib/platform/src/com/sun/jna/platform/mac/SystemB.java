@@ -658,7 +658,7 @@ public interface SystemB extends LibCAPI, Library {
         public int ifi_noproto; // destined for unsupported protocol
         public int ifi_recvtiming; // usec spent receiving when timing
         public int ifi_xmittiming; // usec spent xmitting when timing
-        public Timeval ifi_lastchange; // time of last administrative change
+        public Timeval32 ifi_lastchange; // time of last administrative change
         public int ifi_unused2; // used to be the default_proto
         public int ifi_hwassist; // HW offload capabilities
         public int ifi_reserved1; // for future use
@@ -720,7 +720,7 @@ public interface SystemB extends LibCAPI, Library {
         public long ifi_noproto; // destined for unsupported protocol
         public int ifi_recvtiming; // usec spent receiving when timing
         public int ifi_xmittiming; // usec spent xmitting when timing
-        public Timeval ifi_lastchange; // time of last administrative change
+        public Timeval32 ifi_lastchange; // time of last administrative change
     }
 
     /**
@@ -782,6 +782,17 @@ public interface SystemB extends LibCAPI, Library {
     @Structure.FieldOrder({ "tv_sec", "tv_usec" })
     class Timeval extends Structure {
         public NativeLong tv_sec; // seconds
+        public int tv_usec; // microseconds
+    }
+
+    /**
+     * Time value with 32-bit members, as in {@code struct timeval32}. The
+     * {@code ifi_lastchange} member of {@code struct if_data} and
+     * {@code struct if_data64} is of this type, not a {@code struct timeval}.
+     */
+    @Structure.FieldOrder({ "tv_sec", "tv_usec" })
+    class Timeval32 extends Structure {
+        public int tv_sec; // seconds
         public int tv_usec; // microseconds
     }
 
