@@ -597,6 +597,29 @@ ffi_prep_cif_machdep (ffi_cif *cif)
 	break;
       }
 
+  /* Composites larger than 16 bytes (that are not HFAs) are passed by
+     invisible reference: ffi_call copies the payload into the argument
+     slab (next_struct_area, growing down) and, once the X registers are
+     exhausted, also spills the by-ref pointer into the same slab (the
+     NSAA, growing up).  The generic prep_cif accounting in cif->bytes
+     only charges the payload copy, not that 8-byte pointer slot, so the
+     two regions can collide and a later struct copy can overwrite an
+     already-spilled pointer with the copied payload bytes.  Nor does it
+     charge the alignment padding that only arises because the payload and
+     the pointer live in different regions: the 8-byte pointer slot can
+     leave the NSAA at an odd doubleword where the generic layout (which
+     placed the payload there instead) did not, so a following 16-byte
+     aligned stack argument (__int128, long double, ...) needs 8 bytes of
+     padding, and a 16-byte aligned payload copied below an odd-doubleword
+     next_struct_area needs another 8.  Reserve an extra 16 bytes per such
+     argument so the slab is always large enough for all of it.  */
+  for (i = 0, n = cif->nargs; i < n; i++)
+    {
+      ffi_type *ty = cif->arg_types[i];
+      if (ty->size > 16 && !is_vfp_type (ty))
+	bytes += 16;
+    }
+
   /* Round the stack up to a multiple of the stack alignment requirement. */
   cif->bytes = (unsigned) FFI_ALIGN(bytes, 16);
   cif->flags = flags;
@@ -771,6 +794,13 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *orig_rvalue,
 		a = &dest;
 		t = FFI_TYPE_POINTER;
 		s = sizeof (void *);
+		/* The argument is now the pointer, which takes a plain 8-byte,
+		   8-aligned stack slot (AAPCS64 B.4).  Re-point `ty' so
+		   do_pointer aligns the slot by 8 and not by the composite's
+		   own alignment (up to 16), which would place the pointer at
+		   the wrong offset -- where the callee, and libffi's own
+		   closure path, do not look.  */
+		ty = &ffi_type_pointer;
 		goto do_pointer;
 	      }
 	    else

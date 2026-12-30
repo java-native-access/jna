@@ -73,6 +73,11 @@ public class StructureByValueTest extends TestCase {
         int testStructureByValueArgument32(ByValue32 arg);
         long testStructureByValueArgument64(ByValue64 arg);
         long testStructureByValueArgument128(ByValue128 arg);
+        long testManyStructureByValueArguments192(ByValue192 a1, ByValue192 a2, ByValue192 a3, ByValue192 a4,
+                                                  ByValue192 a5, ByValue192 a6, ByValue192 a7, ByValue192 a8,
+                                                  ByValue192 a9, ByValue192 a10, ByValue192 a11, ByValue192 a12);
+        int testStructureByValueArgument160AfterInts(int i1, int i2, int i3, int i4, int i5, int i6,
+                                                     int i7, int i8, int i9, ByValue160 arg, int i10);
         DemoStructureDifferentArrayLengths.ByValue returnLastElementOfComponentsDSDAL(DemoStructureDifferentArrayLengths.ByValue ts, int debug);
     }
 
@@ -129,6 +134,22 @@ public class StructureByValueTest extends TestCase {
             return FIELDS;
         }
     }
+    public static class ByValue160 extends ByValueStruct {
+        public static final List<String> FIELDS = createFieldsOrder("data");
+        public int[] data = new int[5];
+        @Override
+        protected List<String> getFieldOrder() {
+            return FIELDS;
+        }
+    }
+    public static class ByValue192 extends ByValueStruct {
+        public static final List<String> FIELDS = createFieldsOrder("data", "data1", "data2");
+        public long data, data1, data2;
+        @Override
+        protected List<String> getFieldOrder() {
+            return FIELDS;
+        }
+    }
     final long MAGIC = 0x0123456789ABCDEFL;
     public void testStructureArgByValue8() {
         ByValue8 data = new ByValue8();
@@ -165,6 +186,30 @@ public class StructureByValueTest extends TestCase {
         data.data1 = DATA;
         assertEquals("Failed to pass 128-bit struct by value",
                      2*DATA, lib.testStructureByValueArgument128(data));
+    }
+    // https://github.com/java-native-access/jna/issues/1736
+    public void testManyStructureArgsByValue192() {
+        ByValue192[] args = new ByValue192[12];
+        long expected = 0;
+        for (int i = 0; i < args.length; i++) {
+            args[i] = new ByValue192();
+            args[i].data = i + 1;
+            args[i].data1 = i + 2;
+            args[i].data2 = i + 3;
+            expected += (i + 1) * (args[i].data + 100 * args[i].data1 + 10000 * args[i].data2);
+        }
+        assertEquals("Failed to pass many 192-bit structs by value", expected,
+                     lib.testManyStructureByValueArguments192(args[0], args[1], args[2], args[3],
+                                                              args[4], args[5], args[6], args[7],
+                                                              args[8], args[9], args[10], args[11]));
+    }
+    public void testStructureArgByValue160AfterInts() {
+        ByValue160 data = new ByValue160();
+        for (int i = 0; i < data.data.length; i++) {
+            data.data[i] = i + 1;
+        }
+        assertEquals("Failed to pass 160-bit struct by value on the stack",
+                     15, lib.testStructureByValueArgument160AfterInts(1, 2, 3, 4, 5, 6, 7, 8, 9, data, 10));
     }
 
     public void testStructureDifferentArrayLengths() {

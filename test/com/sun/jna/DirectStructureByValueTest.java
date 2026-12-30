@@ -36,6 +36,11 @@ public class DirectStructureByValueTest extends StructureByValueTest {
         public native int testStructureByValueArgument32(ByValue32 arg);
         public native long testStructureByValueArgument64(ByValue64 arg);
         public native long testStructureByValueArgument128(ByValue128 arg);
+        public native long testManyStructureByValueArguments192(ByValue192 a1, ByValue192 a2, ByValue192 a3, ByValue192 a4,
+                                                                ByValue192 a5, ByValue192 a6, ByValue192 a7, ByValue192 a8,
+                                                                ByValue192 a9, ByValue192 a10, ByValue192 a11, ByValue192 a12);
+        public native int testStructureByValueArgument160AfterInts(int i1, int i2, int i3, int i4, int i5, int i6,
+                                                                   int i7, int i8, int i9, ByValue160 arg, int i10);
         public native DemoStructureDifferentArrayLengths.ByValue returnLastElementOfComponentsDSDAL(DemoStructureDifferentArrayLengths.ByValue arg, int debug);
         static {
             Native.register("testlib");
