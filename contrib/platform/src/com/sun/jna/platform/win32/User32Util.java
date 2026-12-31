@@ -293,16 +293,20 @@ public final class User32Util {
         if (target == null) {
             throw new Win32Exception(Kernel32.INSTANCE.GetLastError());
         }
-        Pointer lpBuffer = new Memory(Native.POINTER_SIZE);
-        x = User32.INSTANCE.LoadString(target, index, lpBuffer, 0);
-        if (0 == x) {
-            throw new Win32Exception(Kernel32.INSTANCE.GetLastError());
-        }
+        try {
+            Pointer lpBuffer = new Memory(Native.POINTER_SIZE);
+            x = User32.INSTANCE.LoadString(target, index, lpBuffer, 0);
+            if (0 == x) {
+                throw new Win32Exception(Kernel32.INSTANCE.GetLastError());
+            }
 
-        if (W32APITypeMapper.DEFAULT == W32APITypeMapper.UNICODE) {
-            return new String(lpBuffer.getPointer(0).getCharArray(0, x));
-        } else {
-            return new String(lpBuffer.getPointer(0).getByteArray(0, x), Native.getDefaultStringEncoding());
+            if (W32APITypeMapper.DEFAULT == W32APITypeMapper.UNICODE) {
+                return new String(lpBuffer.getPointer(0).getCharArray(0, x));
+            } else {
+                return new String(lpBuffer.getPointer(0).getByteArray(0, x), Native.getDefaultStringEncoding());
+            }
+        } finally {
+            Kernel32.INSTANCE.FreeLibrary(target);
         }
     }
 

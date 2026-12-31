@@ -23,7 +23,13 @@
  */
 package com.sun.jna.platform.win32;
 
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 import java.util.EnumSet;
 
@@ -94,6 +100,24 @@ public final class User32UtilTest extends TestCase {
         } else {
             assertNotNull(value);
             assertFalse(value.isEmpty());
+        }
+    }
+
+    public void testLoadStringReleasesModuleOnFailure() throws IOException {
+        Path module = Files.createTempFile("jna-resource", ".dll");
+        try {
+            Path input = Paths.get(System.getenv("SystemRoot"), "system32", "input.dll");
+            Files.copy(input, module, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                User32Util.loadString(module + ",-65535");
+                fail("Expected a missing string resource");
+            } catch (Win32Exception expected) {
+                // The module must also be released on lookup failure.
+            }
+            // Windows cannot truncate a file while it is still mapped.
+            new FileOutputStream(module.toFile()).close();
+        } finally {
+            Files.delete(module);
         }
     }
 

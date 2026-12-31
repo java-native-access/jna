@@ -12,6 +12,7 @@ Features
 
 Bug Fixes
 ---------
+* [#1764](https://github.com/java-native-access/jna/pull/1764): Release the module mapped by `c.s.j.p.win32.User32Util.loadString` after copying the string or if the lookup fails - [@xmorvay](https://github.com/xmorvay).
 * [#1757](https://github.com/java-native-access/jna/issues/1757): Fix `c.s.j.p.win32.WinUser.HWND_MESSAGE`, `User32.HWND_MESSAGE`, `WinGDI.HGDI_ERROR` and the `-1` result in `DdemlUtil` being truncated to 32 bits on 64-bit JVMs instead of sign extended, by using the `long` overload of `Pointer.createConstant` with a value chosen by `Native.POINTER_SIZE` (zero extended on 32-bit JVMs, like `INVALID_HANDLE_VALUE`) - [@Beehtrix](https://github.com/Beehtrix).
 * [#1752](https://github.com/java-native-access/jna/issues/1752): Initialize the `ffi_type` descriptor of a `Structure` before it is published: libffi previously initialized the shared, cached descriptor lazily in place without any lock, so concurrent first uses of the same by-value struct class could race on the descriptor and mis-marshal the call - [@Inf1mum](https://github.com/Inf1mum).
 * [#1745](https://github.com/java-native-access/jna/issues/1745): Add correctly typed `User32.SetCursorPos(int, int)` mapping and deprecate the previous `long` overload, retained for binary compatibility - [@OKAN-SOFTWARE](https://github.com/OKAN-SOFTWARE).
