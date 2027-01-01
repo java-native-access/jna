@@ -374,6 +374,31 @@ public class SystemBTest extends TestCase {
         }
     }
 
+    public void testIFStructureSizes() {
+        // Sizes of struct if_data, if_data64, if_msghdr and if_msghdr2, whose
+        // ifi_lastchange member is a struct timeval32 on LP64
+        assertEquals(8, new SystemB.Timeval32().size());
+        assertEquals(96, new SystemB.IFdata().size());
+        assertEquals(128, new SystemB.IFdata64().size());
+        assertEquals(112, new IFmsgHdr().size());
+        assertEquals(160, new IFmsgHdr2(new Memory(160)).size());
+    }
+
+    public void testIFdataFieldsAfterLastChange() {
+        IFmsgHdr ifm = new IFmsgHdr();
+        // offsetof(struct if_msghdr, ifm_data) + offsetof(struct if_data, ifi_lastchange)
+        int lastChangeOffset = 16 + 72;
+        ifm.getPointer().setInt(lastChangeOffset, 0x11111111); // tv_sec
+        ifm.getPointer().setInt(lastChangeOffset + 4, 0x22222222); // tv_usec
+        ifm.getPointer().setInt(lastChangeOffset + 8, 0x33333333); // ifi_unused2
+        ifm.getPointer().setInt(lastChangeOffset + 12, 0x44444444); // ifi_hwassist
+        ifm.read();
+        assertEquals(0x11111111, ifm.ifm_data.ifi_lastchange.tv_sec);
+        assertEquals(0x22222222, ifm.ifm_data.ifi_lastchange.tv_usec);
+        assertEquals(0x33333333, ifm.ifm_data.ifi_unused2);
+        assertEquals(0x44444444, ifm.ifm_data.ifi_hwassist);
+    }
+
     public void testProcPidFdInfo() {
         int pid = SystemB.INSTANCE.getpid();
 
