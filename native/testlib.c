@@ -499,6 +499,8 @@ typedef struct ByValue16 { int16_t data; } ByValue16;
 typedef struct ByValue32 { int32_t data; } ByValue32;
 typedef struct ByValue64 { int64_t data; } ByValue64;
 typedef struct ByValue128 { int64_t data, data1; } ByValue128;
+typedef struct ByValue160 { int32_t data[5]; } ByValue160;
+typedef struct ByValue192 { int64_t data, data1, data2; } ByValue192;
 
 EXPORT int8_t
 testStructureByValueArgument8(struct ByValue8 arg){
@@ -523,6 +525,41 @@ testStructureByValueArgument64(struct ByValue64 arg){
 EXPORT int64_t
 testStructureByValueArgument128(struct ByValue128 arg){
   return arg.data + arg.data1;
+}
+
+// Structures larger than 16 bytes are passed by reference on some platforms.
+// Use enough arguments to also pass some of those references on the stack.
+EXPORT int64_t
+testManyStructureByValueArguments192(struct ByValue192 a1, struct ByValue192 a2,
+                                     struct ByValue192 a3, struct ByValue192 a4,
+                                     struct ByValue192 a5, struct ByValue192 a6,
+                                     struct ByValue192 a7, struct ByValue192 a8,
+                                     struct ByValue192 a9, struct ByValue192 a10,
+                                     struct ByValue192 a11, struct ByValue192 a12){
+  struct ByValue192 args[12];
+  int64_t result = 0;
+  int i;
+  args[0] = a1; args[1] = a2; args[2] = a3; args[3] = a4;
+  args[4] = a5; args[5] = a6; args[6] = a7; args[7] = a8;
+  args[8] = a9; args[9] = a10; args[10] = a11; args[11] = a12;
+  for (i=0;i < 12;i++) {
+    // weight by position, to detect swapped arguments
+    result += (i + 1) * (args[i].data + 100 * args[i].data1 + 10000 * args[i].data2);
+  }
+  return result;
+}
+
+// The ninth int leaves the stack 4-byte aligned where ints are not padded
+EXPORT int32_t
+testStructureByValueArgument160AfterInts(int32_t i1, int32_t i2, int32_t i3,
+                                         int32_t i4, int32_t i5, int32_t i6,
+                                         int32_t i7, int32_t i8, int32_t i9,
+                                         struct ByValue160 arg, int32_t i10){
+  if (i1 != 1 || i2 != 2 || i3 != 3 || i4 != 4 || i5 != 5
+      || i6 != 6 || i7 != 7 || i8 != 8 || i9 != 9 || i10 != 10) {
+    return -1;
+  }
+  return arg.data[0] + arg.data[1] + arg.data[2] + arg.data[3] + arg.data[4];
 }
 
 typedef union _test_union_t {
