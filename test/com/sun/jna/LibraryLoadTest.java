@@ -33,6 +33,9 @@ import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 
 import junit.framework.TestCase;
@@ -78,6 +81,253 @@ public class LibraryLoadTest extends TestCase implements Paths {
     public void testExtractFromResourcePathWithNullClassLoader() throws Exception {
         // doesn't actually load the resource
         assertNotNull(Native.extractFromResourcePath("/com/sun/jna/LibraryLoadTest.class", null));
+    }
+
+    private static final String LIBC_SELECTION_LIBRARY = "jna-libc-selection-test";
+    private static final String LIBC_GLIBC_MARKER = "glibc variant";
+    private static final String LIBC_MUSL_MARKER = "musl variant";
+    private static final String LIBC_LEGACY_MARKER = "legacy variant";
+
+    private File createLibcSelectionClasspath() throws IOException {
+        return Files.createTempDirectory(
+                Native.getTempDir().toPath(),
+                "jna-libc-selection-"
+        ).toFile();
+    }
+
+    private void writeLibcSelectionResource(File root, String prefix, String marker) throws IOException {
+        writeLibcSelectionResource(root, prefix, "lib" + LIBC_SELECTION_LIBRARY + ".so", marker);
+    }
+
+    private void writeLibcSelectionResource(File root, String prefix, String fileName, String marker) throws IOException {
+        Path resource = new File(new File(root, prefix), fileName).toPath();
+
+        Files.createDirectories(resource.getParent());
+        Files.write(resource, marker.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String readLibcSelectionMarker(File resource) throws IOException {
+        byte[] content = Files.readAllBytes(resource.toPath());
+        return new String(content, StandardCharsets.UTF_8);
+    }
+
+    private void deleteRecursively(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursively(child);
+                }
+            }
+        }
+        file.delete();
+    }
+
+    private URLClassLoader createLibcSelectionLoader(File root) throws MalformedURLException {
+        return new URLClassLoader(new URL[] { root.toURI().toURL() }, new CloverLoader());
+    }
+
+    private void assertAbsoluteLibcSelection(File root, Platform.LibC libc, String expectedMarker) throws Exception {
+        URLClassLoader loader = createLibcSelectionLoader(root);
+
+        try {
+            String resource = "/com/sun/jna/" + Platform.RESOURCE_PREFIX
+                    + "/lib" + LIBC_SELECTION_LIBRARY + ".so";
+            File extracted = Native.extractFromResourcePath(resource, loader, libc);
+
+            assertEquals(expectedMarker, readLibcSelectionMarker(extracted));
+        } finally {
+            loader.close();
+        }
+    }
+
+    private void assertAbsoluteLibcSelectionFails(File root, Platform.LibC libc) throws Exception {
+        URLClassLoader loader = createLibcSelectionLoader(root);
+
+        try {
+            try {
+                String resource = "/com/sun/jna/" + Platform.RESOURCE_PREFIX
+                        + "/lib" + LIBC_SELECTION_LIBRARY + ".so";
+                Native.extractFromResourcePath(resource, loader, libc);
+
+                fail("Expected IOException when no compatible resource exists for libc " + libc);
+            } catch (IOException expected) {
+                // No compatible resource is available.
+            }
+        } finally {
+            loader.close();
+        }
+    }
+
+    public void testExtractPrefersMuslVariantForAbsoluteJnaResource() throws Exception {
+        File root = createLibcSelectionClasspath();
+
+        try {
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-musl", LIBC_MUSL_MARKER);
+            assertAbsoluteLibcSelection(root, Platform.LibC.MUSL, LIBC_MUSL_MARKER);
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractPrefersMuslVariantRelativeResource() throws Exception {
+        if (!Platform.isLinux()) {
+            return;
+        }
+
+        File root = createLibcSelectionClasspath();
+        try {
+            writeLibcSelectionResource(root, Platform.RESOURCE_PREFIX + "-glibc", LIBC_GLIBC_MARKER);
+            writeLibcSelectionResource(root, Platform.RESOURCE_PREFIX + "-musl", LIBC_MUSL_MARKER);
+
+            URLClassLoader loader = createLibcSelectionLoader(root);
+            try {
+                File extracted = Native.extractFromResourcePath(LIBC_SELECTION_LIBRARY, loader, Platform.LibC.MUSL);
+                assertEquals(LIBC_MUSL_MARKER, readLibcSelectionMarker(extracted));
+            } finally {
+                loader.close();
+            }
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractPrefersGlibcVariantRelativeResource() throws Exception {
+        if (!Platform.isLinux()) {
+            return;
+        }
+
+        File root = createLibcSelectionClasspath();
+        try {
+            writeLibcSelectionResource(root, Platform.RESOURCE_PREFIX + "-glibc", LIBC_GLIBC_MARKER);
+            writeLibcSelectionResource(root, Platform.RESOURCE_PREFIX + "-musl", LIBC_MUSL_MARKER);
+
+            URLClassLoader loader = createLibcSelectionLoader(root);
+            try {
+                File extracted = Native.extractFromResourcePath(LIBC_SELECTION_LIBRARY, loader, Platform.LibC.GLIBC);
+                assertEquals(LIBC_GLIBC_MARKER, readLibcSelectionMarker(extracted));
+            } finally {
+                loader.close();
+            }
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractNonLinuxRelativeResourceUsesLegacyWithoutVariant() throws Exception {
+        if (!Platform.isMac() && !Platform.isWindows()) {
+            return;
+        }
+
+        File root = createLibcSelectionClasspath();
+        try {
+            String fileName = NativeLibrary.mapSharedLibraryName(LIBC_SELECTION_LIBRARY);
+            writeLibcSelectionResource(root, Platform.RESOURCE_PREFIX + "-glibc", fileName, LIBC_GLIBC_MARKER);
+            writeLibcSelectionResource(root, Platform.RESOURCE_PREFIX + "-musl", fileName, LIBC_MUSL_MARKER);
+            writeLibcSelectionResource(root, Platform.RESOURCE_PREFIX, fileName, LIBC_LEGACY_MARKER);
+
+            URLClassLoader loader = createLibcSelectionLoader(root);
+            try {
+                File extracted = Native.extractFromResourcePath(LIBC_SELECTION_LIBRARY, loader, Platform.LibC.UNKNOWN);
+                assertEquals(LIBC_LEGACY_MARKER, readLibcSelectionMarker(extracted));
+            } finally {
+                loader.close();
+            }
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractPrefersGlibcVariant() throws Exception {
+        File root = createLibcSelectionClasspath();
+
+        try {
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-glibc", LIBC_GLIBC_MARKER);
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-musl", LIBC_MUSL_MARKER);
+
+            assertAbsoluteLibcSelection(root, Platform.LibC.GLIBC, LIBC_GLIBC_MARKER);
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractFallsBackToLegacyResource() throws Exception {
+        File root = createLibcSelectionClasspath();
+
+        try {
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX, LIBC_LEGACY_MARKER);
+
+            assertAbsoluteLibcSelection(root, Platform.LibC.MUSL, LIBC_LEGACY_MARKER);
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractSpecificVariantPrecedesLegacyResource() throws Exception {
+        File root = createLibcSelectionClasspath();
+
+        try {
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-musl", LIBC_MUSL_MARKER);
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX, LIBC_LEGACY_MARKER);
+
+            assertAbsoluteLibcSelection(root, Platform.LibC.MUSL, LIBC_MUSL_MARKER);
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractFallsBackToLegacyWhenRequestedVariantIsMissing() throws Exception {
+        File root = createLibcSelectionClasspath();
+
+        try {
+            // A GLIBC variant must not be selected for a MUSL request.
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-glibc", LIBC_GLIBC_MARKER);
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX, LIBC_LEGACY_MARKER);
+
+            assertAbsoluteLibcSelection(root, Platform.LibC.MUSL, LIBC_LEGACY_MARKER);
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractUnknownLibcFallsBackToLegacyResource() throws Exception {
+        File root = createLibcSelectionClasspath();
+
+        try {
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-glibc", LIBC_GLIBC_MARKER);
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-musl", LIBC_MUSL_MARKER);
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX, LIBC_LEGACY_MARKER);
+
+            assertAbsoluteLibcSelection(root, Platform.LibC.UNKNOWN, LIBC_LEGACY_MARKER);
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractUnknownLibcDoesNotSelectVariant() throws Exception {
+        File root = createLibcSelectionClasspath();
+
+        try {
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-musl", LIBC_MUSL_MARKER);
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-glibc", LIBC_GLIBC_MARKER);
+
+            assertAbsoluteLibcSelectionFails(root, Platform.LibC.UNKNOWN);
+        } finally {
+            deleteRecursively(root);
+        }
+    }
+
+    public void testExtractDoesNotSelectOtherLibcVariant() throws Exception {
+        File root = createLibcSelectionClasspath();
+
+        try {
+            // Only GLIBC is available; MUSL must not select it.
+            writeLibcSelectionResource(root, "com/sun/jna/" + Platform.RESOURCE_PREFIX + "-glibc", LIBC_GLIBC_MARKER);
+
+            assertAbsoluteLibcSelectionFails(root, Platform.LibC.MUSL);
+        } finally {
+            deleteRecursively(root);
+        }
     }
 
     public void testLoadFromJNALibraryPath() {

@@ -59,6 +59,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.StringTokenizer;
 import java.util.WeakHashMap;
@@ -1158,6 +1159,10 @@ public final class Native implements Version {
      * @throws IOException if resource not found
      */
     public static File extractFromResourcePath(String name, ClassLoader loader) throws IOException {
+        return extractFromResourcePath(name, loader, Platform.LIBC);
+    }
+
+    public static File extractFromResourcePath(String name, ClassLoader loader, Platform.LibC libc) throws IOException {
 
         final Level DEBUG = (DEBUG_LOAD
             || (DEBUG_JNA_LOAD && name.contains("jnidispatch"))) ? Level.INFO : Level.FINE;
@@ -1174,7 +1179,21 @@ public final class Native implements Version {
         if (resourcePath.startsWith("/")) {
             resourcePath = resourcePath.substring(1);
         }
-        URL url = loader.getResource(resourcePath);
+        URL url = null;
+        if (libc != Platform.LibC.UNKNOWN) {
+            String variant = Platform.RESOURCE_PREFIX + "-" + libc.name().toLowerCase(Locale.ROOT);
+            String jnaPrefix = "com/sun/jna/" + Platform.RESOURCE_PREFIX;
+
+            if (resourcePath.startsWith(jnaPrefix +  "/")) {
+                String suffix = resourcePath.substring(jnaPrefix.length() + 1);
+                url = loader.getResource("com/sun/jna/" + variant + "/" + suffix);
+            } else if (!name.startsWith("/") && resourcePath.startsWith(Platform.RESOURCE_PREFIX + "/")) {
+                url = loader.getResource(variant + "/" + libname);
+            }
+        }
+        if (url == null) {
+            url = loader.getResource(resourcePath);
+        }
         if (url == null) {
             if (resourcePath.startsWith(Platform.RESOURCE_PREFIX)) {
                 // Fallback for legacy darwin behaviour: darwin was in the past
