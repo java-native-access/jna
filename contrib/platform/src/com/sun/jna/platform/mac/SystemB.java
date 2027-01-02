@@ -25,6 +25,10 @@
 
 package com.sun.jna.platform.mac;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+
 import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.NativeLong;
@@ -631,7 +635,7 @@ public interface SystemB extends LibCAPI, Library {
     @Structure.FieldOrder({ "ifi_type", "ifi_typelen", "ifi_physical", "ifi_addrlen", "ifi_hdrlen", "ifi_recvquota",
             "ifi_xmitquota", "ifi_unused1", "ifi_mtu", "ifi_metric", "ifi_baudrate", "ifi_ipackets", "ifi_ierrors",
             "ifi_opackets", "ifi_oerrors", "ifi_collisions", "ifi_ibytes", "ifi_obytes", "ifi_imcasts", "ifi_omcasts",
-            "ifi_iqdrops", "ifi_noproto", "ifi_recvtiming", "ifi_xmittiming", "ifi_lastchange", "ifi_unused2",
+            "ifi_iqdrops", "ifi_noproto", "ifi_recvtiming", "ifi_xmittiming", "ifi_lastchange32", "ifi_unused2",
             "ifi_hwassist", "ifi_reserved1", "ifi_reserved2" })
     class IFdata extends Structure {
         public byte ifi_type; // ethernet, tokenring, etc
@@ -658,7 +662,36 @@ public interface SystemB extends LibCAPI, Library {
         public int ifi_noproto; // destined for unsupported protocol
         public int ifi_recvtiming; // usec spent receiving when timing
         public int ifi_xmittiming; // usec spent xmitting when timing
-        public Timeval ifi_lastchange; // time of last administrative change
+        public Timeval32 ifi_lastchange32; // time of last administrative change
+
+        /**
+         * Time of last administrative change. This field is not part of the native
+         * layout. It is populated from {@link #ifi_lastchange32} by {@link #read()},
+         * and changes to it are not written to native memory.
+         *
+         * @deprecated Use {@link #ifi_lastchange32}
+         */
+        @Deprecated
+        public Timeval ifi_lastchange = new Timeval();
+
+        /*
+         * ifi_lastchange is retained for compatibility. getFieldList is overridden to
+         * remove it before comparing against the structure field order.
+         */
+        @Override
+        protected List<Field> getFieldList() {
+            List<Field> fields = new ArrayList<>(super.getFieldList());
+            fields.removeIf(f -> "ifi_lastchange".equals(f.getName()));
+            return fields;
+        }
+
+        @Override
+        public void read() {
+            super.read();
+            ifi_lastchange.tv_sec = new NativeLong(ifi_lastchange32.tv_sec);
+            ifi_lastchange.tv_usec = ifi_lastchange32.tv_usec;
+        }
+
         public int ifi_unused2; // used to be the default_proto
         public int ifi_hwassist; // HW offload capabilities
         public int ifi_reserved1; // for future use
@@ -694,7 +727,7 @@ public interface SystemB extends LibCAPI, Library {
     @Structure.FieldOrder({ "ifi_type", "ifi_typelen", "ifi_physical", "ifi_addrlen", "ifi_hdrlen", "ifi_recvquota",
             "ifi_xmitquota", "ifi_unused1", "ifi_mtu", "ifi_metric", "ifi_baudrate", "ifi_ipackets", "ifi_ierrors",
             "ifi_opackets", "ifi_oerrors", "ifi_collisions", "ifi_ibytes", "ifi_obytes", "ifi_imcasts", "ifi_omcasts",
-            "ifi_iqdrops", "ifi_noproto", "ifi_recvtiming", "ifi_xmittiming", "ifi_lastchange" })
+            "ifi_iqdrops", "ifi_noproto", "ifi_recvtiming", "ifi_xmittiming", "ifi_lastchange32" })
     class IFdata64 extends Structure {
         public byte ifi_type; // ethernet, tokenring, etc
         public byte ifi_typelen; // Length of frame type id
@@ -720,7 +753,35 @@ public interface SystemB extends LibCAPI, Library {
         public long ifi_noproto; // destined for unsupported protocol
         public int ifi_recvtiming; // usec spent receiving when timing
         public int ifi_xmittiming; // usec spent xmitting when timing
-        public Timeval ifi_lastchange; // time of last administrative change
+        public Timeval32 ifi_lastchange32; // time of last administrative change
+
+        /**
+         * Time of last administrative change. This field is not part of the native
+         * layout. It is populated from {@link #ifi_lastchange32} by {@link #read()},
+         * and changes to it are not written to native memory.
+         *
+         * @deprecated Use {@link #ifi_lastchange32}
+         */
+        @Deprecated
+        public Timeval ifi_lastchange = new Timeval();
+
+        /*
+         * ifi_lastchange is retained for compatibility. getFieldList is overridden to
+         * remove it before comparing against the structure field order.
+         */
+        @Override
+        protected List<Field> getFieldList() {
+            List<Field> fields = new ArrayList<>(super.getFieldList());
+            fields.removeIf(f -> "ifi_lastchange".equals(f.getName()));
+            return fields;
+        }
+
+        @Override
+        public void read() {
+            super.read();
+            ifi_lastchange.tv_sec = new NativeLong(ifi_lastchange32.tv_sec);
+            ifi_lastchange.tv_usec = ifi_lastchange32.tv_usec;
+        }
     }
 
     /**
@@ -782,6 +843,17 @@ public interface SystemB extends LibCAPI, Library {
     @Structure.FieldOrder({ "tv_sec", "tv_usec" })
     class Timeval extends Structure {
         public NativeLong tv_sec; // seconds
+        public int tv_usec; // microseconds
+    }
+
+    /**
+     * Time value with 32-bit members, as in {@code struct timeval32}. The
+     * {@code ifi_lastchange} member of {@code struct if_data} and
+     * {@code struct if_data64} is of this type, not a {@code struct timeval}.
+     */
+    @Structure.FieldOrder({ "tv_sec", "tv_usec" })
+    class Timeval32 extends Structure {
+        public int tv_sec; // seconds
         public int tv_usec; // microseconds
     }
 
